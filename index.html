@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Social Audits Tutorial</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-background: #F8F9FC;
+            --color-surface: #FFFFFF;
+            --color-primary: #1D243D;
+            --color-accent: #6D28D9;
+            --color-text-primary: #111827;
+            --color-text-secondary: #6B7280;
+            --color-success: #10B981;
+            --color-danger: #EF4444;
+            --color-border: #E5E7EB;
+            --color-info: #3B82F6;
+            --color-warning: #F59E0B;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--color-background) !important;
+            min-height: 100vh;
+        }
+
+        /* Force clean background - no tinting */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-background) !important;
+            color: var(--color-text-primary);
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Tutorial Overlay System - Completely Hidden by Default */
+        .tutorial-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1000;
+            display: none !important;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .tutorial-overlay.active {
+            display: block !important;
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .tutorial-spotlight {
+            position: absolute;
+            border: 4px solid #6D28D9;
+            border-radius: 12px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.7);
+            transition: all 0.5s ease;
+            z-index: 1001;
+            display: none;
+        }
+
+        .tutorial-popup {
+            position: absolute;
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            max-width: 400px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            z-index: 1002;
+            display: none;
+        }
+
+        .tutorial-progress {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            z-index: 1003;
+            min-width: 200px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #E5E7EB;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #6D28D9, #EC4899);
+            transition: width 0.5s ease;
+            border-radius: 4px;
+        }
+
+        /* Interactive Elements */
+        .interactive-kpi {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .interactive-kpi::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(109, 40, 217, 0.2), transparent);
+            transition: left 0.6s;
+        }
+
+        .interactive-kpi:hover::before {
+            left: 100%;
+        }
+
+        .interactive-kpi:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 40px -15px rgba(109, 40, 217, 0.3);
+        }
+
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .quiz-container {
+            background: linear-gradient(135deg, #6D28D9, #EC4899);
+            color: white;
+            padding: 24px;
+            border-radius: 16px;
+            margin: 20px 0;
+        }
+
+        .quiz-option {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 8px 0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .quiz-option:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateX(4px);
+        }
+
+        .quiz-option.correct {
+            background: rgba(16, 185, 129, 0.8);
+            border-color: #10B981;
+        }
+
+        .quiz-option.incorrect {
+            background: rgba(239, 68, 68, 0.8);
+            border-color: #EF4444;
+        }
+
+        .scenario-simulator {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(16, 185, 129, 0.1));
+            border: 2px solid #3B82F6;
+            border-radius: 16px;
+            padding: 24px;
+            margin: 20px 0;
+        }
+
+        .slider-container {
+            margin: 16px 0;
+        }
+
+        .slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #E5E7EB;
+            outline: none;
+            appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #6D28D9;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .achievement-popup {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: linear-gradient(135deg, #10B981, #34D399);
+            color: white;
+            padding: 32px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3);
+            z-index: 2000;
+            transition: transform 0.5s ease;
+        }
+
+        .achievement-popup.show {
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .floating-hint {
+            position: fixed;
+            background: #6D28D9;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            z-index: 999;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .floating-hint.show {
+            opacity: 1;
+        }
+
+        /* Enhanced styling for existing elements */
+        .main-title {
+            color: var(--color-primary);
+            font-weight: 800;
+        }
+
+        .tutorial-badge {
+            background: linear-gradient(135deg, var(--color-accent), #EC4899);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .chart-container, .kpi-box, .table-container, .tutorial-section {
+            background-color: var(--color-surface);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.07);
+            border: 1px solid var(--color-border);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .kpi-value {
+            color: var(--color-primary);
+        }
+
+        .kpi-label {
+            color: var(--color-text-secondary);
+        }
+
+        .tutorial-navigation {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 16px 24px;
+            border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            display: none;
+            z-index: 1004;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .nav-button {
+            background: #6D28D9;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .nav-button:hover {
+            background: #553C9A;
+            transform: translateY(-2px);
+        }
+
+        .nav-button:disabled {
+            background: #9CA3AF;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .mini-chart-preview {
+            width: 100%;
+            height: 60px;
+            background: linear-gradient(45deg, rgba(109, 40, 217, 0.1), rgba(236, 72, 153, 0.1));
+            border-radius: 8px;
+            margin: 8px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .mini-chart-preview:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 lg:p-8">
+
+    <!-- Tutorial Overlay System (Initially Hidden) -->
+    <div id="tutorialOverlay" class="tutorial-overlay" style="display: none !important;"></div>
+    <div id="tutorialSpotlight" class="tutorial-spotlight" style="display: none;"></div>
+    <div id="tutorialPopup" class="tutorial-popup" style="display: none;"></div>
+
+    <!-- Progress Tracker -->
+    <div id="tutorialProgress" class="tutorial-progress" style="display: none;">
+        <div class="flex justify-between items-center mb-2">
+            <span class="font-semibold">Tutorial Progress</span>
+            <span id="progressText">0/10</span>
+        </div>
+        <div class="progress-bar">
+            <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="mt-2 text-sm text-gray-600" id="currentStep">Ready to start!</div>
+    </div>
+
+    <!-- Tutorial Navigation -->
+    <div id="tutorialNav" class="tutorial-navigation">
+        <button id="prevBtn" class="nav-button" onclick="previousStep()">← Previous</button>
+        <span id="stepCounter" class="text-sm font-medium">1 / 10</span>
+        <button id="nextBtn" class="nav-button" onclick="nextStep()">Next →</button>
+        <button id="skipBtn" class="nav-button" style="background: #6B7280;" onclick="skipTutorial()">Skip Tutorial</button>
+    </div>
+
+    <!-- Floating Hints -->
+    <div id="floatingHint" class="floating-hint"></div>
+
+    <!-- Achievement Popup -->
+    <div id="achievementPopup" class="achievement-popup">
+        <div class="text-4xl mb-4">🎉</div>
+        <h3 class="text-xl font-bold mb-2">Achievement Unlocked!</h3>
+        <p id="achievementText">You've mastered sentiment analysis!</p>
+    </div>
+
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-8 border-b pb-4 border-gray-200" id="header-section">
+            <div class="flex items-center space-x-4">
+                <div class="bg-purple-100 p-2 rounded-lg">
+                    <img src="https://updatedcardscript.standard.us-east-1.oortstorages.com/Remove%20background%20project.png" alt="Social Audits Report Icon" class="w-16 h-16">
+                </div>
+                <div>
+                    <h1 class="text-3xl font-bold main-title">Interactive Social Audits Tutorial</h1>
+                    <div class="mt-2 flex gap-2">
+                        <span class="tutorial-badge">🎮 Interactive Learning</span>
+                        <button id="startTutorial" class="bg-green-500 text-white px-4 py-1 rounded-full text-sm font-medium hover:bg-green-600 transition-all" onclick="startTutorial()">
+                            🚀 Start Guided Tour
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Learning Path Selector -->
+        <div class="tutorial-section mb-8" id="learning-path">
+            <h2 class="text-2xl font-bold text-purple-600 mb-4">🎯 Choose Your Learning Path</h2>
+            <div class="grid md:grid-cols-3 gap-4">
+                <div class="bg-gradient-to-br from-green-100 to-emerald-100 p-6 rounded-lg cursor-pointer border-2 border-transparent hover:border-green-500 transition-all" onclick="selectPath('beginner')">
+                    <div class="text-3xl mb-2">🌱</div>
+                    <h3 class="font-bold text-lg">Beginner</h3>
+                    <p class="text-sm text-gray-600">New to social media analytics</p>
+                    <div class="mini-chart-preview">📊 Start with basics</div>
+                </div>
+                <div class="bg-gradient-to-br from-blue-100 to-indigo-100 p-6 rounded-lg cursor-pointer border-2 border-transparent hover:border-blue-500 transition-all" onclick="selectPath('intermediate')">
+                    <div class="text-3xl mb-2">📈</div>
+                    <h3 class="font-bold text-lg">Intermediate</h3>
+                    <p class="text-sm text-gray-600">Some analytics experience</p>
+                    <div class="mini-chart-preview">🎯 Focus on insights</div>
+                </div>
+                <div class="bg-gradient-to-br from-purple-100 to-pink-100 p-6 rounded-lg cursor-pointer border-2 border-transparent hover:border-purple-500 transition-all" onclick="selectPath('advanced')">
+                    <div class="text-3xl mb-2">🔬</div>
+                    <h3 class="font-bold text-lg">Advanced</h3>
+                    <p class="text-sm text-gray-600">Expert-level analysis</p>
+                    <div class="mini-chart-preview">🚀 Deep dive mode</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive KPIs Grid -->
+        <div class="mb-8" id="kpi-section">
+            <h2 class="text-2xl font-bold mb-4 text-purple-600">🎯 Interactive KPI Dashboard</h2>
+            <p class="text-gray-600 mb-6">Click any metric to explore what it means and see real-time examples!</p>
+            
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
+                <div class="interactive-kpi kpi-box" onclick="exploreKPI('posts')" data-kpi="posts">
+                    <div class="pulse-animation text-3xl font-bold kpi-value">24</div>
+                    <p class="kpi-label">Posts</p>
+                    <div class="text-xs text-purple-600 mt-2">👆 Click to explore</div>
+                </div>
+                
+                <div class="interactive-kpi kpi-box" onclick="exploreKPI('impressions')" data-kpi="impressions">
+                    <div class="text-3xl font-bold kpi-value">1,168,930</div>
+                    <p class="kpi-label">Impressions</p>
+                    <div class="text-xs text-purple-600 mt-2">👆 Click to explore</div>
+                </div>
+                
+                <div class="interactive-kpi kpi-box" onclick="exploreKPI('organic')" data-kpi="organic">
+                    <div class="text-3xl font-bold kpi-value text-green-600">20.04</div>
+                    <p class="kpi-label">Avg. Sentiment Organic</p>
+                    <div class="text-xs text-purple-600 mt-2">👆 Click to explore</div>
+                </div>
+                
+                <div class="interactive-kpi kpi-box" onclick="exploreKPI('manipulation')" data-kpi="manipulation">
+                    <div class="text-3xl font-bold kpi-value text-red-600">63.19</div>
+                    <p class="kpi-label">Avg. Sentiment Manipulation</p>
+                    <div class="text-xs text-purple-600 mt-2">👆 Click to explore</div>
+                </div>
+                
+                <div class="interactive-kpi kpi-box" onclick="exploreKPI('engagement')" data-kpi="engagement">
+                    <div class="text-3xl font-bold kpi-value">13</div>
+                    <p class="kpi-label">Public Engagement</p>
+                    <div class="text-xs text-purple-600 mt-2">👆 Click to explore</div>
+                </div>
+                
+                <div class="interactive-kpi kpi-box" onclick="exploreKPI('conversion')" data-kpi="conversion">
+                    <div class="text-3xl font-bold kpi-value text-purple-600">0.0011%</div>
+                    <p class="kpi-label">Conversion Rate</p>
+                    <div class="text-xs text-purple-600 mt-2">👆 Click to explore</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Interactive Quiz Section -->
+        <div class="quiz-container" id="quiz-section" style="display: none;">
+            <h3 class="text-xl font-bold mb-4">🧠 Quick Knowledge Check!</h3>
+            <div id="quizQuestion" class="mb-4">
+                <p>Looking at the manipulation sentiment (63.19) vs organic sentiment (20.04), what does this suggest?</p>
+            </div>
+            <div id="quizOptions">
+                <div class="quiz-option" onclick="selectQuizOption(this, false)">
+                    A) Everything looks normal and healthy
+                </div>
+                <div class="quiz-option" onclick="selectQuizOption(this, true)">
+                    B) There may be artificial amplification or bot activity
+                </div>
+                <div class="quiz-option" onclick="selectQuizOption(this, false)">
+                    C) Organic users are very negative about the topic
+                </div>
+                <div class="quiz-option" onclick="selectQuizOption(this, false)">
+                    D) The data is corrupted or invalid
+                </div>
+            </div>
+            <div id="quizFeedback" class="mt-4 p-4 rounded-lg" style="display: none;"></div>
+        </div>
+
+        <!-- Scenario Simulator -->
+        <div class="scenario-simulator" id="scenario-section" style="display: none;">
+            <h3 class="text-xl font-bold mb-4 text-blue-800">🎛️ Interactive Scenario Simulator</h3>
+            <p class="text-gray-700 mb-4">Adjust the sliders to see how different metrics affect your overall analysis:</p>
+            
+            <div class="grid md:grid-cols-2 gap-6">
+                <div>
+                    <div class="slider-container">
+                        <label class="block text-sm font-medium mb-2">Organic Sentiment: <span id="organicValue">20</span></label>
+                        <input type="range" min="0" max="100" value="20" class="slider" id="organicSlider" oninput="updateScenario()">
+                    </div>
+                    
+                    <div class="slider-container">
+                        <label class="block text-sm font-medium mb-2">Manipulation Level: <span id="manipValue">63</span></label>
+                        <input type="range" min="0" max="100" value="63" class="slider" id="manipSlider" oninput="updateScenario()">
+                    </div>
+                    
+                    <div class="slider-container">
+                        <label class="block text-sm font-medium mb-2">Unique Authors: <span id="authorsValue">13</span></label>
+                        <input type="range" min="1" max="50" value="13" class="slider" id="authorsSlider" oninput="updateScenario()">
+                    </div>
+                </div>
+                
+                <div class="bg-white p-4 rounded-lg">
+                    <h4 class="font-semibold mb-2">📊 Real-time Analysis:</h4>
+                    <div id="scenarioAnalysis" class="text-sm space-y-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
+                            <span>Moderate organic engagement detected</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                            <span>High manipulation risk - monitor closely</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
+                            <span>Limited community diversity</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 p-3 bg-gray-50 rounded">
+                        <strong>Overall Health Score: </strong>
+                        <span id="healthScore" class="font-bold text-orange-600">42/100</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8" id="charts-section">
+            <div class="chart-container" style="height: 400px;" id="sentiment-chart">
+                <h2 class="text-xl font-semibold mb-2 flex-shrink-0 chart-title">📈 Sentiment Analysis Over Time</h2>
+                <p class="text-sm text-gray-600 mb-4">Watch the lines dance! Click the legend to hide/show different sources.</p>
+                <div style="position: relative; flex-grow: 1;">
+                    <canvas id="sentimentChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container" style="height: 400px;" id="emotions-chart">
+                <h2 class="text-xl font-semibold mb-2 flex-shrink-0 chart-title">😊 Emotional Landscape</h2>
+                <p class="text-sm text-gray-600 mb-4">Hover over the lines to see detailed emotion data!</p>
+                <div style="position: relative; flex-grow: 1;">
+                    <canvas id="emotionsChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container" style="height: 400px;" id="impressions-chart">
+                <h2 class="text-xl font-semibold mb-2 flex-shrink-0 chart-title">👥 Content Reach & Visibility</h2>
+                <p class="text-sm text-gray-600 mb-4">See how different content types perform!</p>
+                <div style="position: relative; flex-grow: 1;">
+                    <canvas id="impressionsChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="chart-container" style="height: 400px;" id="engagement-chart">
+                <h2 class="text-xl font-semibold mb-2 flex-shrink-0 chart-title">✍️ Community Participation</h2>
+                <p class="text-sm text-gray-600 mb-4">Track community growth and engagement!</p>
+                <div style="position: relative; flex-grow: 1;">
+                    <canvas id="engagementChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Interactive Analysis Section -->
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-8" id="analysis-section">
+            <div class="xl:col-span-2 space-y-8">
+                <div class="chart-container" id="treemap-section">
+                    <h2 class="text-xl font-semibold mb-4 chart-title">🏷️ Interactive Topic Map</h2>
+                    <p class="text-sm text-gray-600 mb-4">Click on any topic to see detailed analysis!</p>
+                    <div id="treemap" style="width: 100%; height: 400px;"></div>
+                </div>
+                
+                <div class="table-container" id="authors-section">
+                    <h2 class="text-xl font-semibold mb-4 chart-title">🌟 Influential Voices Analysis</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead>
+                                <tr>
+                                    <th class="p-3">Author</th>
+                                    <th class="p-3">Impact Score</th>
+                                    <th class="p-3">Influence Level</th>
+                                    <th class="p-3">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="hover:bg-gray-50 cursor-pointer" onclick="analyzeAuthor('Bitcoin Labs')">
+                                    <td class="p-3 font-medium">Bitcoin Labs</td>
+                                    <td class="p-3">88,200</td>
+                                    <td class="p-3"><span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs">High Impact</span></td>
+                                    <td class="p-3"><button class="text-purple-600 hover:text-purple-800 text-sm">📊 Analyze</button></td>
+                                </tr>
+                                <tr class="hover:bg-gray-50 cursor-pointer" onclick="analyzeAuthor('BitVM')">
+                                    <td class="p-3 font-medium">BitVM</td>
+                                    <td class="p-3">45,200</td>
+                                    <td class="p-3"><span class="px-2 py-1 bg-orange-100 text-orange-800 rounded text-xs">Major Voice</span></td>
+                                    <td class="p-3"><button class="text-purple-600 hover:text-purple-800 text-sm">📊 Analyze</button></td>
+                                </tr>
+                                <tr class="hover:bg-gray-50 cursor-pointer" onclick="analyzeAuthor('build_on_btc')">
+                                    <td class="p-3 font-medium">build_on_btc</td>
+                                    <td class="p-3">4,344</td>
+                                    <td class="p-3"><span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs">Growing</span></td>
+                                    <td class="p-3"><button class="text-purple-600 hover:text-purple-800 text-sm">📊 Analyze</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-8">
+                <div class="chart-container" id="impact-chart">
+                    <h2 class="text-xl font-semibold mb-4 chart-title">🎯 Impact Distribution</h2>
+                    <div style="position: relative; height: 300px;">
+                        <canvas id="impactChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="table-container" id="tweets-section">
+                    <h2 class="text-xl font-semibold mb-4 chart-title">📱 Live Content Analysis</h2>
+                    <div class="space-y-4">
+                        <div class="bg-gray-50 p-4 rounded-lg hover:bg-gray-100 transition-all cursor-pointer" onclick="analyzeTweet('tweet1')">
+                            <div class="flex items-start gap-3">
+                                <div class="text-blue-500">📱</div>
+                                <div class="flex-1">
+                                    <p class="font-medium">@CryptoTrader_Pro</p>
+                                    <p class="text-sm text-gray-600">My SAHARA closed 200% up! Amazing performance...</p>
+                                    <div class="flex gap-2 mt-2">
+                                        <span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs">Positive: 85%</span>
+                                        <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">Joy: High</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-gray-50 p-4 rounded-lg hover:bg-gray-100 transition-all cursor-pointer" onclick="analyzeTweet('tweet2')">
+                            <div class="flex items-start gap-3">
+                                <div class="text-blue-500">📱</div>
+                                <div class="flex-1">
+                                    <p class="font-medium">@DeFi_Analyst</p>
+                                    <p class="text-sm text-gray-600">Layer 2 solutions gaining serious traction...</p>
+                                    <div class="flex gap-2 mt-2">
+                                        <span class="px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs">Neutral: 45%</span>
+                                        <span class="px-2 py-1 bg-purple-100 text-purple-800 rounded text-xs">Technical</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Tutorial System
+        let currentStep = 0;
+        let userPath = 'beginner';
+        let achievements = [];
+        let currentChart = null;
+
+        const tutorialSteps = [
+            {
+                target: '#header-section',
+                title: '👋 Welcome to Social Audits!',
+                content: 'This interactive dashboard analyzes social media conversations. Let\'s explore how to read and interpret the data!',
+                position: 'bottom'
+            },
+            {
+                target: '#learning-path',
+                title: '🎯 Choose Your Path',
+                content: 'First, select your experience level. This will customize the tutorial to match your needs.',
+                position: 'bottom'
+            },
+            {
+                target: '#kpi-section',
+                title: '📊 Interactive KPIs',
+                content: 'These key metrics tell the story of your social presence. Click any metric to explore what it means!',
+                position: 'top'
+            },
+            {
+                target: '[data-kpi="manipulation"]',
+                title: '⚠️ Manipulation Alert!',
+                content: 'This red number (63.19) is concerning! It\'s much higher than organic sentiment (20.04). This suggests artificial amplification.',
+                position: 'top'
+            },
+            {
+                target: '#charts-section',
+                title: '📈 Interactive Charts',
+                content: 'These charts show trends over time. Hover, click legends, and explore the data patterns!',
+                position: 'top'
+            },
+            {
+                target: '#sentiment-chart',
+                title: '🎭 Reading Sentiment',
+                content: 'Notice how the red line (manipulation) is much higher? That\'s a warning sign to investigate further.',
+                position: 'right'
+            },
+            {
+                target: '#treemap-section',
+                title: '🗺️ Topic Landscape',
+                content: 'This map shows discussion volume. Larger blocks = more conversation. Click topics to dive deeper!',
+                position: 'top'
+            },
+            {
+                target: '#authors-section',
+                title: '🌟 Influencer Analysis',
+                content: 'These are your key voices. Click "Analyze" to see detailed profiles and engagement patterns.',
+                position: 'top'
+            },
+            {
+                target: '#impact-chart',
+                title: '🎯 Impact Breakdown',
+                content: 'This shows where your reach comes from. Notice manipulation (red) dominates? Time to focus on authentic growth!',
+                position: 'left'
+            },
+            {
+                target: '#tweets-section',
+                title: '📱 Live Content Stream',
+                content: 'Click any tweet to see detailed sentiment analysis and learn what makes content effective!',
+                position: 'left'
+            }
+        ];
+
+        function startTutorial() {
+            currentStep = 0;
+            document.getElementById('tutorialProgress').style.display = 'block';
+            document.getElementById('tutorialNav').style.display = 'flex';
+            document.getElementById('startTutorial').style.display = 'none';
+            
+            // Properly show tutorial overlay
+            const overlay = document.getElementById('tutorialOverlay');
+            const spotlight = document.getElementById('tutorialSpotlight');
+            const popup = document.getElementById('tutorialPopup');
+            
+            overlay.style.display = 'block';
+            overlay.classList.add('active');
+            spotlight.style.display = 'block';
+            popup.style.display = 'block';
+            
+            showTutorialStep();
+        }
+
+        function showTutorialStep() {
+            const step = tutorialSteps[currentStep];
+            const target = document.querySelector(step.target);
+            
+            if (!target) return;
+            
+            // Update progress
+            const progress = ((currentStep + 1) / tutorialSteps.length) * 100;
+            document.getElementById('progressFill').style.width = progress + '%';
+            document.getElementById('progressText').textContent = `${currentStep + 1}/${tutorialSteps.length}`;
+            document.getElementById('currentStep').textContent = step.title;
+            document.getElementById('stepCounter').textContent = `${currentStep + 1} / ${tutorialSteps.length}`;
+            
+            // Show spotlight
+            const rect = target.getBoundingClientRect();
+            const spotlight = document.getElementById('tutorialSpotlight');
+            const popup = document.getElementById('tutorialPopup');
+            const overlay = document.getElementById('tutorialOverlay');
+            
+            spotlight.style.left = rect.left - 10 + 'px';
+            spotlight.style.top = rect.top - 10 + 'px';
+            spotlight.style.width = rect.width + 20 + 'px';
+            spotlight.style.height = rect.height + 20 + 'px';
+            
+            // Position popup
+            let popupLeft = rect.right + 20;
+            let popupTop = rect.top;
+            
+            if (step.position === 'bottom') {
+                popupLeft = rect.left;
+                popupTop = rect.bottom + 20;
+            } else if (step.position === 'top') {
+                popupLeft = rect.left;
+                popupTop = rect.top - 200;
+            } else if (step.position === 'left') {
+                popupLeft = rect.left - 420;
+                popupTop = rect.top;
+            }
+            
+            popup.style.left = Math.max(20, popupLeft) + 'px';
+            popup.style.top = Math.max(20, popupTop) + 'px';
+            popup.innerHTML = `
+                <h3 class="font-bold text-lg mb-2">${step.title}</h3>
+                <p class="text-gray-600 mb-4">${step.content}</p>
+                <div class="flex justify-between">
+                    <button onclick="previousStep()" class="px-4 py-2 bg-gray-200 rounded-lg" ${currentStep === 0 ? 'disabled' : ''}>← Back</button>
+                    <button onclick="nextStep()" class="px-4 py-2 bg-purple-600 text-white rounded-lg">${currentStep === tutorialSteps.length - 1 ? 'Finish' : 'Next →'}</button>
+                </div>
+            `;
+            
+            overlay.classList.add('active');
+            
+            // Scroll to target
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function nextStep() {
+            if (currentStep < tutorialSteps.length - 1) {
+                currentStep++;
+                showTutorialStep();
+                
+                // Show achievements at certain steps
+                if (currentStep === 3) showAchievement("Manipulation Detective", "You've learned to spot artificial amplification!");
+                if (currentStep === 6) showAchievement("Data Explorer", "You're mastering chart interpretation!");
+                if (currentStep === 9) showAchievement("Tutorial Master", "You've completed the full tour!");
+            } else {
+                completeTutorial();
+            }
+        }
+
+        function previousStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                showTutorialStep();
+            }
+        }
+
+        function skipTutorial() {
+            const overlay = document.getElementById('tutorialOverlay');
+            const spotlight = document.getElementById('tutorialSpotlight');
+            const popup = document.getElementById('tutorialPopup');
+            
+            // Completely hide all tutorial elements
+            overlay.classList.remove('active');
+            overlay.style.display = 'none';
+            spotlight.style.display = 'none';
+            popup.style.display = 'none';
+            
+            document.getElementById('tutorialProgress').style.display = 'none';
+            document.getElementById('tutorialNav').style.display = 'none';
+            document.getElementById('startTutorial').style.display = 'inline-block';
+        }
+
+        function completeTutorial() {
+            skipTutorial();
+            showAchievement("Tutorial Complete! 🎓", "You're now ready to analyze social media data like a pro!");
+        }
+
+        function selectPath(path) {
+            userPath = path;
+            showFloatingHint(`${path.charAt(0).toUpperCase() + path.slice(1)} path selected! Tutorial customized for your level.`);
+            
+            // Show appropriate sections based on path
+            if (path === 'beginner') {
+                document.getElementById('quiz-section').style.display = 'block';
+            } else if (path === 'intermediate' || path === 'advanced') {
+                document.getElementById('scenario-section').style.display = 'block';
+            }
+        }
+
+        function exploreKPI(kpi) {
+            const kpiData = {
+                posts: {
+                    title: '📝 Total Posts Analyzed',
+                    explanation: 'This counts every piece of content in our analysis period. Higher numbers mean more data to work with, but quality matters more than quantity!',
+                    insight: 'With 24 posts, you have a good sample size for meaningful insights.',
+                    action: 'Monitor posting frequency trends and content performance.'
+                },
+                impressions: {
+                    title: '👁️ Total Impressions',
+                    explanation: 'Every time someone sees your content, that\'s an impression. This massive number shows your reach potential!',
+                    insight: 'Over 1.1M impressions is excellent reach! But check if it\'s authentic or artificially inflated.',
+                    action: 'Focus on converting impressions into meaningful engagement.'
+                },
+                manipulation: {
+                    title: '⚠️ Manipulation Alert!',
+                    explanation: 'This high score (63.19) suggests artificial amplification - possibly bots, paid promotion, or coordinated campaigns.',
+                    insight: 'This is significantly higher than organic sentiment (20.04) - a red flag!',
+                    action: 'Investigate sources of artificial amplification and focus on authentic engagement.'
+                }
+            };
+            
+            const data = kpiData[kpi] || kpiData.posts;
+            
+            showPopupModal(data.title, `
+                <p class="mb-3">${data.explanation}</p>
+                <div class="bg-blue-50 p-3 rounded mb-3">
+                    <strong>💡 Key Insight:</strong> ${data.insight}
+                </div>
+                <div class="bg-green-50 p-3 rounded">
+                    <strong>🎯 Recommended Action:</strong> ${data.action}
+                </div>
+            `);
+            
+            // Add pulse effect to clicked KPI
+            document.querySelector(`[data-kpi="${kpi}"]`).style.transform = 'scale(1.1)';
+            setTimeout(() => {
+                document.querySelector(`[data-kpi="${kpi}"]`).style.transform = 'scale(1)';
+            }, 300);
+        }
+
+        function selectQuizOption(option, isCorrect) {
+            const allOptions = document.querySelectorAll('.quiz-option');
+            allOptions.forEach(opt => {
+                opt.style.pointerEvents = 'none';
+                if (opt === option) {
+                    opt.classList.add(isCorreect ? 'correct' : 'incorrect');
+                } else if (isCorrect && opt.textContent.includes('artificial amplification')) {
+                    opt.classList.add('correct');
+                }
+            });
+            
+            const feedback = document.getElementById('quizFeedback');
+            feedback.style.display = 'block';
+            
+            if (isCorrect) {
+                feedback.className = 'mt-4 p-4 rounded-lg bg-green-100 border border-green-300';
+                feedback.innerHTML = '🎉 Correct! The large gap between manipulation (63.19) and organic sentiment (20.04) indicates artificial amplification. This could be bots, paid promotion, or coordinated campaigns trying to inflate the sentiment score.';
+                showAchievement("Quick Learner!", "You've mastered sentiment interpretation!");
+            } else {
+                feedback.className = 'mt-4 p-4 rounded-lg bg-red-100 border border-red-300';
+                feedback.innerHTML = '❌ Not quite right. When manipulation sentiment is much higher than organic sentiment, it usually indicates artificial amplification or bot activity. The correct answer is B.';
+            }
+        }
+
+        function updateScenario() {
+            const organic = document.getElementById('organicSlider').value;
+            const manip = document.getElementById('manipSlider').value;
+            const authors = document.getElementById('authorsSlider').value;
+            
+            document.getElementById('organicValue').textContent = organic;
+            document.getElementById('manipValue').textContent = manip;
+            document.getElementById('authorsValue').textContent = authors;
+            
+            // Calculate health score
+            const organicScore = parseInt(organic) * 0.4;
+            const manipPenalty = parseInt(manip) * 0.3;
+            const diversityBonus = Math.min(parseInt(authors) * 2, 30);
+            const healthScore = Math.max(0, Math.min(100, organicScore - manipPenalty + diversityBonus));
+            
+            document.getElementById('healthScore').textContent = Math.round(healthScore) + '/100';
+            document.getElementById('healthScore').className = healthScore > 70 ? 'font-bold text-green-600' : 
+                                                                healthScore > 40 ? 'font-bold text-yellow-600' : 
+                                                                'font-bold text-red-600';
+            
+            // Update analysis
+            const analysis = document.getElementById('scenarioAnalysis');
+            let insights = [];
+            
+            if (organic > 60) insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-green-500 rounded-full"></div><span>Strong organic engagement detected</span></div>');
+            else if (organic > 30) insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-yellow-500 rounded-full"></div><span>Moderate organic engagement</span></div>');
+            else insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-red-500 rounded-full"></div><span>Low organic engagement - needs improvement</span></div>');
+            
+            if (manip > 70) insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-red-500 rounded-full"></div><span>Critical manipulation risk - immediate action needed</span></div>');
+            else if (manip > 40) insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-orange-500 rounded-full"></div><span>Elevated manipulation risk - monitor closely</span></div>');
+            else insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-green-500 rounded-full"></div><span>Low manipulation risk - healthy pattern</span></div>');
+            
+            if (authors > 30) insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-green-500 rounded-full"></div><span>Excellent community diversity</span></div>');
+            else if (authors > 15) insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-blue-500 rounded-full"></div><span>Good community diversity</span></div>');
+            else insights.push('<div class="flex items-center gap-2"><div class="w-3 h-3 bg-yellow-500 rounded-full"></div><span>Limited community diversity - expand reach</span></div>');
+            
+            analysis.innerHTML = insights.join('');
+        }
+
+        function analyzeTweet(tweetId) {
+            const tweetData = {
+                tweet1: {
+                    author: '@CryptoTrader_Pro',
+                    content: 'My SAHARA closed 200% up! Amazing performance in this market. $PEPE $XRP $SOL showing strong momentum...',
+                    sentiment: { positive: 85, neutral: 10, negative: 5 },
+                    emotions: { joy: 90, trust: 70, anticipation: 60 },
+                    authenticity: 'High - Personal trading experience',
+                    impact: 'Moderate - Could influence followers\' trading decisions'
+                }
+            };
+            
+            const data = tweetData[tweetId] || tweetData.tweet1;
+            
+            showPopupModal('🔍 Tweet Analysis', `
+                <div class="space-y-4">
+                    <div>
+                        <strong>Author:</strong> ${data.author}<br>
+                        <strong>Content:</strong> "${data.content}"
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 text-sm">
+                        <div class="bg-green-100 p-2 rounded text-center">
+                            <div class="font-bold text-green-800">${data.sentiment.positive}%</div>
+                            <div>Positive</div>
+                        </div>
+                        <div class="bg-gray-100 p-2 rounded text-center">
+                            <div class="font-bold text-gray-800">${data.sentiment.neutral}%</div>
+                            <div>Neutral</div>
+                        </div>
+                        <div class="bg-red-100 p-2 rounded text-center">
+                            <div class="font-bold text-red-800">${data.sentiment.negative}%</div>
+                            <div>Negative</div>
+                        </div>
+                    </div>
+                    <div>
+                        <strong>Top Emotions:</strong> Joy (${data.emotions.joy}%), Trust (${data.emotions.trust}%), Anticipation (${data.emotions.anticipation}%)
+                    </div>
+                    <div class="bg-blue-50 p-3 rounded">
+                        <strong>Authenticity Assessment:</strong> ${data.authenticity}
+                    </div>
+                    <div class="bg-purple-50 p-3 rounded">
+                        <strong>Potential Impact:</strong> ${data.impact}
+                    </div>
+                </div>
+            `);
+        }
+
+        function analyzeAuthor(authorName) {
+            showPopupModal(`📊 ${authorName} - Deep Dive Analysis`, `
+                <div class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-blue-50 p-3 rounded">
+                            <div class="text-2xl font-bold text-blue-800">88.2K</div>
+                            <div class="text-sm">Total Impact Score</div>
+                        </div>
+                        <div class="bg-green-50 p-3 rounded">
+                            <div class="text-2xl font-bold text-green-800">92%</div>
+                            <div class="text-sm">Authenticity Rate</div>
+                        </div>
+                        <div class="bg-purple-50 p-3 rounded">
+                            <div class="text-2xl font-bold text-purple-800">15.2K</div>
+                            <div class="text-sm">Avg. Engagement</div>
+                        </div>
+                        <div class="bg-orange-50 p-3 rounded">
+                            <div class="text-2xl font-bold text-orange-800">4.2</div>
+                            <div class="text-sm">Posts/Day</div>
+                        </div>
+                    </div>
+                    <div class="bg-yellow-50 p-4 rounded">
+                        <strong>🎯 Strategic Recommendation:</strong><br>
+                        High-value influencer with authentic audience. Consider partnership opportunities or content collaboration. Their Bitcoin focus aligns with your topic prominence.
+                    </div>
+                    <div class="flex gap-2">
+                        <button class="bg-purple-600 text-white px-4 py-2 rounded hover:bg-purple-700">Follow Activity</button>
+                        <button class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">Reach Out</button>
+                    </div>
+                </div>
+            `);
+        }
+
+        function showAchievement(title, description) {
+            const popup = document.getElementById('achievementPopup');
+            document.getElementById('achievementText').textContent = description;
+            popup.querySelector('h3').textContent = title;
+            popup.classList.add('show');
+            
+            setTimeout(() => {
+                popup.classList.remove('show');
+            }, 3000);
+        }
+
+        function showFloatingHint(message) {
+            const hint = document.getElementById('floatingHint');
+            hint.textContent = message;
+            hint.style.left = '50%';
+            hint.style.top = '20px';
+            hint.style.transform = 'translateX(-50%)';
+            hint.classList.add('show');
+            
+            setTimeout(() => {
+                hint.classList.remove('show');
+            }, 3000);
+        }
+
+        function showPopupModal(title, content) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            modal.innerHTML = `
+                <div class="bg-white rounded-2xl p-6 max-w-2xl max-h-96 overflow-y-auto m-4">
+                    <div class="flex justify-between items-start mb-4">
+                        <h2 class="text-xl font-bold">${title}</h2>
+                        <button onclick="this.closest('.fixed').remove()" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+                    </div>
+                    <div>${content}</div>
+                    <div class="mt-6 text-center">
+                        <button onclick="this.closest('.fixed').remove()" class="bg-purple-600 text-white px-6 py-2 rounded-lg hover:bg-purple-700">Got it!</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // Chart initialization with enhanced interactivity
+        const chartTextColor = '#6B7280';
+        const chartGridColor = '#E5E7EB';
+        const colorSuccess = '#10B981';
+        const colorDanger = '#EF4444';
+        const colorAccent = '#6D28D9';
+        
+        const commonChartOptions = {
+            maintainAspectRatio: false,
+            responsive: true,
+            interaction: {
+                intersect: false,
+                mode: 'index'
+            },
+            plugins: {
+                legend: { 
+                    labels: { color: chartTextColor, font: { size: 12 } },
+                    onClick: function(e, legendItem) {
+                        const index = legendItem.datasetIndex;
+                        const ci = this.chart;
+                        const meta = ci.getDatasetMeta(index);
+                        meta.hidden = meta.hidden === null ? !ci.data.datasets[index].hidden : null;
+                        ci.update();
+                        showFloatingHint(`${legendItem.text} ${meta.hidden ? 'hidden' : 'shown'}!`);
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(29, 36, 61, 0.95)',
+                    titleColor: 'white',
+                    bodyColor: 'white',
+                    cornerRadius: 12,
+                    padding: 16,
+                    displayColors: true,
+                    callbacks: {
+                        afterBody: function(context) {
+                            if (context[0].datasetIndex === 1) {
+                                return '\n⚠️ This manipulation level needs attention!';
+                            }
+                            return '';
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: { ticks: { color: chartTextColor }, grid: { color: chartGridColor } },
+                y: { ticks: { color: chartTextColor }, grid: { color: chartGridColor } }
+            },
+            onHover: function(event, activeElements) {
+                event.native.target.style.cursor = activeElements.length > 0 ? 'pointer' : 'default';
+            }
+        };
+
+        const chartLabels = ['06-14', '06-15', '06-16', '06-17', '06-18', '06-19', '06-20'];
+
+        // Initialize all charts with enhanced interactivity
+        new Chart(document.getElementById('sentimentChart'), {
+            type: 'line',
+            data: {
+                labels: chartLabels,
+                datasets: [
+                    { 
+                        label: 'Public (Organic)', 
+                        data: [65, 59, 80, 81, 56, 55, 40], 
+                        borderColor: colorSuccess, 
+                        backgroundColor: colorSuccess + '20',
+                        tension: 0.4, 
+                        fill: false,
+                        pointBackgroundColor: colorSuccess,
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 3,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    },
+                    { 
+                        label: 'Manipulation (Artificial)', 
+                        data: [28, 48, 40, 19, 86, 27, 90], 
+                        borderColor: colorDanger, 
+                        backgroundColor: colorDanger + '20',
+                        tension: 0.4, 
+                        fill: false,
+                        pointBackgroundColor: colorDanger,
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 3,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    },
+                    { 
+                        label: 'Media (Professional)', 
+                        data: [12, 22, 34, 45, 23, 33, 43], 
+                        borderColor: colorAccent, 
+                        backgroundColor: colorAccent + '20',
+                        tension: 0.4, 
+                        fill: false,
+                        pointBackgroundColor: colorAccent,
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 3,
+                        pointRadius: 6,
+                        pointHoverRadius: 8
+                    }
+                ]
+            },
+            options: {
+                ...commonChartOptions,
+                onClick: function(event, elements) {
+                    if (elements.length > 0) {
+                        const element = elements[0];
+                        const datasetLabel = this.data.datasets[element.datasetIndex].label;
+                        const value = this.data.datasets[element.datasetIndex].data[element.index];
+                        const date = this.data.labels[element.index];
+                        
+                        showFloatingHint(`${datasetLabel} on ${date}: ${value} sentiment score`);
+                    }
+                }
+            }
+        });
+
+        new Chart(document.getElementById('emotionsChart'), {
+            type: 'line',
+            data: {
+                labels: chartLabels,
+                datasets: [
+                    { label: 'Joy', data: [40, 50, 45, 55, 60, 52, 48], borderColor: '#34D399', backgroundColor: '#34D39920', tension: 0.4, fill: false },
+                    { label: 'Trust', data: [50, 55, 60, 58, 62, 59, 65], borderColor: '#38BDF8', backgroundColor: '#38BDF820', tension: 0.4, fill: false },
+                    { label: 'Anticipation', data: [30, 35, 40, 38, 42, 39, 45], borderColor: '#F59E0B', backgroundColor: '#F59E0B20', tension: 0.4, fill: false },
+                    { label: 'Anger', data: [10, 20, 15, 25, 30, 22, 18], borderColor: '#EF4444', backgroundColor: '#EF444420', tension: 0.4, fill: false }
+                ]
+            },
+            options: commonChartOptions
+        });
+
+        new Chart(document.getElementById('impressionsChart'), {
+            type: 'bar',
+            data: {
+                labels: chartLabels,
+                datasets: [
+                    { label: 'Public', data: [3000, 2500, 4000, 3500, 2800, 3200, 3000], backgroundColor: colorSuccess + 'CC' },
+                    { label: 'Manipulation', data: [8000, 9500, 7000, 8500, 9200, 11000, 10000], backgroundColor: colorDanger + 'CC' },
+                    { label: 'Media', data: [500, 1000, 800, 1200, 1100, 1500, 1400], backgroundColor: colorAccent + 'CC' }
+                ]
+            },
+            options: {
+                ...commonChartOptions,
+                scales: {
+                    x: { 
+                        ticks: { color: chartTextColor }, 
+                        grid: { color: chartGridColor },
+                        categoryPercentage: 0.8,
+                        barPercentage: 0.9
+                    },
+                    y: { ticks: { color: chartTextColor }, grid: { color: chartGridColor } }
+                }
+            }
+        });
+
+        new Chart(document.getElementById('engagementChart'), {
+            type: 'bar',
+            data: {
+                labels: chartLabels,
+                datasets: [{ 
+                    label: 'Unique Authors', 
+                    data: [12, 19, 3, 5, 2, 3, 9], 
+                    backgroundColor: '#F97316CC',
+                    borderColor: '#F97316',
+                    borderWidth: 2,
+                    borderRadius: 4
+                }]
+            },
+            options: commonChartOptions
+        });
+
+        new Chart(document.getElementById('impactChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Public', 'Manipulation', 'Media'],
+                datasets: [{ 
+                    data: [48871, 184128, 12000], 
+                    backgroundColor: [colorSuccess + 'DD', colorDanger + 'DD', colorAccent + 'DD'], 
+                    borderColor: '#FFFFFF', 
+                    borderWidth: 4,
+                    hoverOffset: 12
+                }]
+            },
+            options: { 
+                maintainAspectRatio: false,
+                responsive: true,
+                plugins: {
+                    legend: { 
+                        position: 'bottom', 
+                        labels: { color: chartTextColor, font: { size: 12 } } 
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(29, 36, 61, 0.95)',
+                        titleColor: 'white',
+                        bodyColor: 'white',
+                        cornerRadius: 12,
+                        padding: 16,
+                        callbacks: {
+                            label: function(context) {
+                                const total = context.dataset.data.reduce((sum, val) => sum + val, 0);
+                                const percentage = ((context.parsed * 100) / total).toFixed(1);
+                                return `${context.label}: ${context.parsed.toLocaleString()} (${percentage}%)`;
+                            }
+                        }
+                    }
+                },
+                onClick: function(event, elements) {
+                    if (elements.length > 0) {
+                        const element = elements[0];
+                        const label = this.data.labels[element.index];
+                        showFloatingHint(`Click! ${label} segment represents ${((this.data.datasets[0].data[element.index] / this.data.datasets[0].data.reduce((a,b) => a+b, 0)) * 100).toFixed(1)}% of total impact`);
+                    }
+                }
+            }
+        });
+
+        // Enhanced Treemap with click interactions
+        const treemapData = {
+            name: "root",
+            children: [
+                { name: "Bitcoin", value: 24, description: "Leading cryptocurrency discussions" },
+                { name: "Bitlayer", value: 22, description: "Layer 2 scaling solution" },
+                { name: "Ethereum", value: 18, description: "Smart contract platform" },
+                { name: "Solana", value: 15, description: "High-performance blockchain" },
+                { name: "BNB", value: 19, description: "Binance ecosystem token" },
+                { name: "XRP", value: 11, description: "Cross-border payments" }
+            ]
+        };
+
+        function renderTreemap() {
+            const container = document.getElementById('treemap');
+            container.innerHTML = '';
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            if (width === 0 || height === 0) return;
+            
+            // Check if d3 is available
+            if (typeof d3 === 'undefined') {
+                console.warn('D3.js not loaded, rendering fallback treemap');
+                renderFallbackTreemap();
+                return;
+            }
+            
+            try {
+                const svg = d3.select("#treemap").append("svg").attr("width", width).attr("height", height);
+                const root = d3.hierarchy(treemapData).sum(d => d.value).sort((a, b) => b.value - a.value);
+                d3.treemap().size([width, height]).padding(4)(root);
+                
+                const color = d3.scaleOrdinal()
+                    .domain(treemapData.children.map(d => d.name))
+                    .range(['#6D28D9', '#EC4899', '#10B981', '#F59E0B', '#EF4444', '#3B82F6']);
+                
+                const nodes = svg.selectAll("g")
+                    .data(root.leaves())
+                    .enter().append("g")
+                    .attr("transform", d => `translate(${d.x0},${d.y0})`)
+                    .style("cursor", "pointer");
+                
+                nodes.append("rect")
+                    .attr("width", d => d.x1 - d.x0)
+                    .attr("height", d => d.y1 - d.y0)
+                    .style("fill", d => color(d.data.name))
+                    .style("stroke", "#FFFFFF")
+                    .style("stroke-width", "3px")
+                    .style("rx", "8px")
+                    .on("mouseover", function(event, d) {
+                        d3.select(this).style("opacity", 0.8).style("transform", "scale(1.02)");
+                        showFloatingHint(`${d.data.name}: ${d.data.value} mentions - ${d.data.description}`);
+                    })
+                    .on("mouseout", function(event, d) {
+                        d3.select(this).style("opacity", 1).style("transform", "scale(1)");
+                    })
+                    .on("click", function(event, d) {
+                        showPopupModal(`🏷️ ${d.data.name} Analysis`, `
+                            <div class="space-y-4">
+                                <div class="text-center">
+                                    <div class="text-4xl font-bold text-purple-600">${d.data.value}</div>
+                                    <div class="text-gray-600">Total Mentions</div>
+                                </div>
+                                <p>${d.data.description}</p>
+                                <div class="bg-blue-50 p-4 rounded-lg">
+                                    <h4 class="font-semibold mb-2">💡 Strategic Insights:</h4>
+                                    <ul class="text-sm space-y-1">
+                                        <li>• High discussion volume indicates strong community interest</li>
+                                        <li>• Monitor sentiment trends for this topic</li>
+                                        <li>• Consider content opportunities around this theme</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        `);
+                    });
+                
+                nodes.append("text")
+                    .attr("x", 8)
+                    .attr("y", 20)
+                    .text(d => d.data.name)
+                    .attr("font-size", "14px")
+                    .attr("font-weight", "600")
+                    .attr("fill", "white")
+                    .style("text-shadow", "0 1px 3px rgba(0,0,0,0.5)");
+                
+                nodes.append("text")
+                    .attr("x", 8)
+                    .attr("y", 35)
+                    .text(d => `${d.data.value} mentions`)
+                    .attr("font-size", "11px")
+                    .attr("fill", "white")
+                    .style("opacity", 0.9);
+            } catch (error) {
+                console.error('Error rendering D3 treemap:', error);
+                renderFallbackTreemap();
+            }
+        }
+
+        function renderFallbackTreemap() {
+            const container = document.getElementById('treemap');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+            
+            // Create a CSS Grid-based fallback treemap
+            const colors = ['#6D28D9', '#EC4899', '#10B981', '#F59E0B', '#EF4444', '#3B82F6'];
+            const totalValue = treemapData.children.reduce((sum, item) => sum + item.value, 0);
+            
+            container.innerHTML = `
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 8px; height: 100%; padding: 8px;">
+                    ${treemapData.children.map((item, index) => {
+                        const percentage = (item.value / totalValue * 100).toFixed(1);
+                        return `
+                            <div style="
+                                background: ${colors[index % colors.length]};
+                                border-radius: 12px;
+                                padding: 16px;
+                                color: white;
+                                cursor: pointer;
+                                transition: all 0.3s ease;
+                                display: flex;
+                                flex-direction: column;
+                                justify-content: center;
+                                text-align: center;
+                                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                            " 
+                            onclick="showTopicAnalysis('${item.name}', ${item.value}, '${item.description}')"
+                            onmouseover="this.style.transform='scale(1.05)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.3)'"
+                            onmouseout="this.style.transform='scale(1)'; this.style.boxShadow='0 4px 12px rgba(0,0,0,0.15)'"
+                            >
+                                <div style="font-weight: 700; font-size: 16px; margin-bottom: 4px;">${item.name}</div>
+                                <div style="font-size: 13px; opacity: 0.9;">${item.value} mentions</div>
+                                <div style="font-size: 11px; opacity: 0.7; margin-top: 4px;">${percentage}% of total</div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function showTopicAnalysis(name, value, description) {
+            showPopupModal(`🏷️ ${name} Analysis`, `
+                <div class="space-y-4">
+                    <div class="text-center">
+                        <div class="text-4xl font-bold text-purple-600">${value}</div>
+                        <div class="text-gray-600">Total Mentions</div>
+                    </div>
+                    <p>${description}</p>
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <h4 class="font-semibold mb-2">💡 Strategic Insights:</h4>
+                        <ul class="text-sm space-y-1">
+                            <li>• High discussion volume indicates strong community interest</li>
+                            <li>• Monitor sentiment trends for this topic</li>
+                            <li>• Consider content opportunities around this theme</li>
+                        </ul>
+                    </div>
+                </div>
+            `);
+        }
+        
+        // Wait for D3 to load before rendering treemap
+        function initializeTreemap() {
+            if (typeof d3 !== 'undefined') {
+                renderTreemap();
+            } else {
+                console.log('D3 not ready, waiting...');
+                setTimeout(initializeTreemap, 500);
+            }
+        }
+        
+        window.addEventListener('resize', renderTreemap);
+        setTimeout(initializeTreemap, 200);
+
+        // Initialize page with clean state - ensure no tint
+        document.addEventListener('DOMContentLoaded', function() {
+            // Completely hide all tutorial overlay elements
+            const overlay = document.getElementById('tutorialOverlay');
+            const spotlight = document.getElementById('tutorialSpotlight');
+            const popup = document.getElementById('tutorialPopup');
+            
+            overlay.classList.remove('active');
+            overlay.style.display = 'none';
+            spotlight.style.display = 'none';
+            popup.style.display = 'none';
+            
+            document.getElementById('tutorialProgress').style.display = 'none';
+            document.getElementById('tutorialNav').style.display = 'none';
+            
+            // Initialize scenario with default values
+            updateScenario();
+        });
+
+        // Initialize scenario with default values
+        updateScenario();
+    </script>
+</body>
+</html>
